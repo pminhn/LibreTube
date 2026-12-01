@@ -4,6 +4,9 @@ import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.View
 import androidx.core.os.bundleOf
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.fragment.app.setFragmentResult
 import androidx.media3.common.Player
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -47,6 +50,16 @@ class PlayingQueueSheet : ExpandedBottomSheet(R.layout.queue_bottom_sheet) {
         // scroll to the currently playing video in the queue
         val currentPlayingIndex = PlayingQueue.currentIndex()
         if (currentPlayingIndex != -1) binding.optionsRecycler.scrollToPosition(currentPlayingIndex)
+
+        // playlist pages are appended in the background after playback starts; keep an already
+        // open queue sheet in sync instead of showing only the first page until it is reopened
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                PlayingQueue.revision.collect {
+                    adapter.notifyDataSetChanged()
+                }
+            }
+        }
 
         binding.addToPlaylist.setOnClickListener {
             AddToPlaylistDialog().show(childFragmentManager, null)

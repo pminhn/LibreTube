@@ -14,6 +14,10 @@ import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.util.PlayingQueue.queueMode
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -37,6 +41,9 @@ object PlayingQueue {
     private var storedQueueMode = PlayingQueueMode.ONLINE
     private var storedShouldResumeOnStartup = true
     private var fullyLoadedPlaylistId: String? = null
+
+    private val _revision = MutableStateFlow(0)
+    val revision: StateFlow<Int> = _revision.asStateFlow()
 
     val shouldResumeOnStartup: Boolean
         get() {
@@ -283,6 +290,7 @@ object PlayingQueue {
         runCatching {
             PreferenceHelper.putString(PreferenceKeys.PLAY_QUEUE_STATE, JsonHelper.json.encodeToString(state))
         }.onFailure { android.util.Log.e("PlayingQueue", "Could not persist play queue", it) }
+        _revision.update { it + 1 }
     }
 
     /**
