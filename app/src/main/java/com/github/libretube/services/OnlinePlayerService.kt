@@ -223,8 +223,9 @@ open class OnlinePlayerService : AbstractPlayerService() {
                 // save the current stream to the queue
                 PlayingQueue.updateCurrent(it)
 
-                if (!PlayingQueue.hasNext()) {
-                    PlayingQueue.updateQueue(it, playlistId, channelId)
+                val currentPlaylistId = playlistId
+                if (!PlayingQueue.hasNext() || (currentPlaylistId != null && !PlayingQueue.isPlaylistFullyLoaded(currentPlaylistId))) {
+                    PlayingQueue.updateQueue(it, currentPlaylistId, channelId)
                 }
 
                 // update feed item with newer information, e.g. more up-to-date views

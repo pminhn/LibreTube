@@ -36,6 +36,7 @@ object PlayingQueue {
     private var restored = false
     private var storedQueueMode = PlayingQueueMode.ONLINE
     private var storedShouldResumeOnStartup = true
+    private var fullyLoadedPlaylistId: String? = null
 
     val shouldResumeOnStartup: Boolean
         get() {
@@ -79,6 +80,7 @@ object PlayingQueue {
             queue.clear()
             currentStream = null
             storedShouldResumeOnStartup = false
+            fullyLoadedPlaylistId = null
             persist()
         }
     }
@@ -208,6 +210,7 @@ object PlayingQueue {
         val previousSize = queue.size
         val previousCurrentId = currentStream?.url?.toID()
         queue.clear()
+        fullyLoadedPlaylistId = null
 
         queue.addAll(streams)
         if (currentStream?.url?.toID() !in streams.map { it.url?.toID() }) currentStream = null
@@ -347,12 +350,22 @@ object PlayingQueue {
         }
     }
 
+    fun isPlaylistFullyLoaded(playlistId: String) = fullyLoadedPlaylistId == playlistId
+
     fun insertPlaylist(playlistId: String, playlistType: PlaylistType, newCurrentStream: StreamItem?) = runCatchingIO {
+        if (fullyLoadedPlaylistId == playlistId) {
+            android.util.Log.i("PlayingQueue", "Playlist $playlistId already fully loaded, skipping fetch")
+            return@runCatchingIO
+        }
         val playlist = PlaylistsHelper.getPlaylist(playlistId, playlistType)
         val isMainList = newCurrentStream != null
         addToQueueAsync(playlist.relatedStreams, newCurrentStream, isMainList)
-        if (playlist.nextpage == null) return@runCatchingIO
+        if (playlist.nextpage == null) {
+            fullyLoadedPlaylistId = playlistId
+            return@runCatchingIO
+        }
         fetchMoreFromPlaylist(playlistId, playlist.nextpage, isMainList)
+        fullyLoadedPlaylistId = playlistId
     }.let { queueJobs.add(it) }
 
     private suspend fun fetchMoreFromChannel(channelId: String, nextPage: String?) {
