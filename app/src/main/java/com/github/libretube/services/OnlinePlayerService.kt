@@ -204,6 +204,7 @@ open class OnlinePlayerService : AbstractPlayerService() {
         // start loading the video info while keeping a reference to the job
         // so that it can be canceled once a different video is loaded
         fetchVideoInfoJob = scope.launch {
+            try {
             streams = withContext(Dispatchers.IO) {
                 try {
                     MediaServiceRepository.instance.getStreams(videoId).let {
@@ -216,6 +217,8 @@ open class OnlinePlayerService : AbstractPlayerService() {
                 }
             } ?: run {
                 Log.e(TAG(), "Playback stopped before media preparation: stream lookup returned no streams for $videoId")
+                isTransitioning = false
+                releasePlaybackTransitionWakeLock("no streams for $videoId")
                 return@launch
             }
 
@@ -244,6 +247,11 @@ open class OnlinePlayerService : AbstractPlayerService() {
             withContext(Dispatchers.Main) {
                 setStreamSource()
                 configurePlayer(timestampMs)
+            }
+            } catch (e: Exception) {
+                Log.e(TAG(), "Playback preparation failed for $videoId", e)
+                isTransitioning = false
+                releasePlaybackTransitionWakeLock("preparation failed for $videoId")
             }
         }
 

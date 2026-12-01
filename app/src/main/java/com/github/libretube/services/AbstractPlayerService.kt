@@ -65,7 +65,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
     lateinit var videoId: String
 
     var isTransitioning = false
-        private set
+        protected set
 
     val handler = Handler(Looper.getMainLooper())
     private val watchPositionCheckpoint = object : Runnable {
@@ -105,6 +105,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
 
         override fun onPlayerError(error: PlaybackException) {
             android.util.Log.e(TAG(), "Player error: videoId=${videoId.takeIf { ::videoId.isInitialized }}, queueIndex=${PlayingQueue.currentIndex()}, errorCode=${error.errorCodeName}", error)
+            isTransitioning = false
             releasePlaybackTransitionWakeLock("player error ${error.errorCodeName}")
             // show a toast on errors
             toastFromMainThread(error.localizedMessage.orEmpty())
@@ -268,7 +269,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
             return
         }
 
-        if (!shouldHandleAutoplay) {
+        if (!shouldHandleAutoplay && !isAudioOnlyPlayer) {
             android.util.Log.i(TAG(), "Automatic queue advance suppressed by player UI state for $videoId")
             return
         }
@@ -509,7 +510,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         }.onFailure { Log.w(TAG(), "Could not acquire playback transition wake lock", it) }
     }
 
-    private fun releasePlaybackTransitionWakeLock(reason: String) {
+    protected fun releasePlaybackTransitionWakeLock(reason: String) {
         runCatching {
             playbackTransitionWakeLock?.takeIf { it.isHeld }?.let {
                 it.release()
